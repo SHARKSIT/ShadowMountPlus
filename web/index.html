@@ -467,7 +467,7 @@
     .topbar-actions { gap: 22px; }
     .connection { font-size: 14px; white-space: nowrap; }
     .language-button { min-width: 110px; max-width: 155px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .toolbar { grid-template-columns: minmax(200px, 1fr) 190px auto auto; gap: 14px; padding: 0; border: 0; background: none; box-shadow: none; }
+    .toolbar { grid-template-columns: minmax(180px, 1fr) 170px 170px auto auto; gap: 14px; padding: 0; border: 0; background: none; box-shadow: none; }
     input, select, .btn { min-height: 50px; border-radius: 12px; }
     input, select { background: #0c182a; }
     input::placeholder { color: #9aabc2; }
@@ -706,7 +706,7 @@
       .brand { flex: 1; }
       .brand h1 { font-size: 20px; }
       .view-nav { order: 3; }
-      .toolbar { grid-template-columns: minmax(0, 1fr) auto auto; }
+      .toolbar { grid-template-columns: repeat(2, minmax(0, 1fr)) auto auto; }
       .toolbar #search { grid-column: 1 / -1; }
       .games { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px 14px; }
       .control-note { display: none !important; }
@@ -736,7 +736,7 @@
       .game-card { padding: 6px; border-radius: 13px; }
       .stats { gap: 8px 18px; }
       .stat .subtle { font-size: 12px; }
-      .toolbar { gap: 8px; }
+      .toolbar { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
       .toolbar .btn { padding: 0 12px; }
       .control-bar { padding: 12px 16px; gap: 20px; font-size: 13px; }
       .control-bar > span:last-of-type { display: none; }
@@ -902,6 +902,11 @@
         <option value="ps4">PS4</option>
         <option value="ps5">PS5</option>
       </select>
+      <select id="librarySort" aria-label="Sort games" data-i18n-aria-label="librarySort">
+        <option value="default" data-i18n="sortDefault">Default</option>
+        <option value="asc">A → Z</option>
+        <option value="desc">Z → A</option>
+      </select>
       <button class="btn" id="refreshBtn" type="button" data-i18n="refresh">Refresh</button>
       <button class="btn primary" id="scanBtn" type="button" data-i18n="scan">Scan</button>
     </section>
@@ -949,6 +954,7 @@
             <button class="btn" id="packageHome" type="button" data-i18n="storage">Storage</button>
             <button class="btn" id="packageUp" type="button" disabled data-i18n="back">Back</button>
             <span class="package-path" id="packagePath"></span>
+            <button class="btn primary" id="packageInstallAll" type="button" disabled data-i18n="packageInstallAll">Install all PKGs</button>
             <button class="btn" id="packageRefresh" type="button" data-i18n="refresh">Refresh</button>
           </div>
           <div class="package-list" id="packageList" aria-live="polite"></div>
@@ -1402,6 +1408,10 @@
           perSecond: "/s",
           time: "Time",
           remainingTime: "Remaining",
+          packageInstallAll: "Install all PKGs",
+          packageMultipleBases: "Multiple base packages for the same game",
+          librarySort: "Sort games",
+          sortDefault: "Default",
           cancel: "Cancel",
           manualDescription: "Direct paths to individual game folders or images",
           add: "Add",
@@ -1707,6 +1717,10 @@
           perSecond: "/с",
           time: "Время",
           remainingTime: "Осталось",
+          packageInstallAll: "Установить все PKG",
+          packageMultipleBases: "В папке несколько базовых PKG одной игры",
+          librarySort: "Сортировка игр",
+          sortDefault: "По умолчанию",
           cancel: "Отменить",
           manualDescription: "Прямые пути к отдельным папкам игр или образам",
           add: "Добавить",
@@ -1920,7 +1934,7 @@
         if (values.length !== translationKeys.length) throw new Error(`Invalid translation catalog: ${locale}`);
         translations[locale] = Object.fromEntries(translationKeys.map((key, index) => [key, values[index]]));
       }
-      const extendedTranslationKeys = ["changeFakelibMode","consoleTools","consoleSections","consoleOverview","consoleSystem","consoleSources","consoleLogs","consoleOverviewHint","consoleSystemHint","consoleNotifications","consoleNetwork","consoleCooling","consoleLibraryHint","consoleMounting","consoleMaintenance","consoleSourcesHint","consoleIndividualGames","consoleLogsHint","consoleKernelHint","consoleRecordLog","consoleSaveHint","back","navigate","controllerHint","confirmation","continueAction","chooseUnpackDestination","deleteAfterUnpack","selectAction","saveDataSize","downloadSize","saveDataSizeHint","detailSizes","sourceSize","patchSize","dlcSize","systemSize","sourceSizeHint","patchSizeHint","dlcSizeHint","systemSizeHint","copyToClipboard","logCopied","clipboardUnavailable","remountConfirm","chooseCopyDestination","noOtherDestinations","chooseMoveDestination","destinationDescription","customDestination","useDestination","totalSize","packagesTab","packagesHint","packageDevices","packageRemote","packageRemoteHint","packageChooseFile","packageStream","packageEmpty","packageInvalid","packageInstall","packageConfirm","packageBase","packageTruncated","operationInstall","jobInstalling","packageStreamLost","packageInstallError","packageBaseMissing","packageInstalled","packageUpdate","packageNoBase","packageEnqueue","packageQueued","packageQueue","packageQueueStart","packageQueueClear","packageQueueFull","packageReplace","browse","installBackport","replaceBackport","backport","unknownGame","deleteBackport","deleteBackportConfirm","baseVersionBeforePatch","noDlc","deletePatch","deleteDlc","deletePatchConfirm","deleteDlcConfirm","patchBadge","smbConnections","smbDescription","smbName","smbPath","smbUsername","smbPassword","smbActive","smbClearPassword","smbPasswordHint","smbSave","smbCheck","smbNew","smbEdit","smbRemove","smbRemoveConfirm","smbChecked","smbSavedOk","sourceDeleteConfirm","sourceDeleteBlocked","newFolder","folderName","createFolder","folderCreated","invalidFolderName","smbInvalid","smbEnabled","smbDisabled","smbEmpty","ejectStorage","ejectStorageConfirm","ejectedStorage","usbDiskBusy","usbEjectUnconfirmed","usbEjectFailed","usbMountChanged","usbMountBusy","usbPartitionBusy","usbImageBusy","smbGuestAccess","smbReadOnly","remainingTime"];
+      const extendedTranslationKeys = ["changeFakelibMode","consoleTools","consoleSections","consoleOverview","consoleSystem","consoleSources","consoleLogs","consoleOverviewHint","consoleSystemHint","consoleNotifications","consoleNetwork","consoleCooling","consoleLibraryHint","consoleMounting","consoleMaintenance","consoleSourcesHint","consoleIndividualGames","consoleLogsHint","consoleKernelHint","consoleRecordLog","consoleSaveHint","back","navigate","controllerHint","confirmation","continueAction","chooseUnpackDestination","deleteAfterUnpack","selectAction","saveDataSize","downloadSize","saveDataSizeHint","detailSizes","sourceSize","patchSize","dlcSize","systemSize","sourceSizeHint","patchSizeHint","dlcSizeHint","systemSizeHint","copyToClipboard","logCopied","clipboardUnavailable","remountConfirm","chooseCopyDestination","noOtherDestinations","chooseMoveDestination","destinationDescription","customDestination","useDestination","totalSize","packagesTab","packagesHint","packageDevices","packageRemote","packageRemoteHint","packageChooseFile","packageStream","packageEmpty","packageInvalid","packageInstall","packageConfirm","packageBase","packageTruncated","operationInstall","jobInstalling","packageStreamLost","packageInstallError","packageBaseMissing","packageInstalled","packageUpdate","packageNoBase","packageEnqueue","packageQueued","packageQueue","packageQueueStart","packageQueueClear","packageQueueFull","packageReplace","browse","installBackport","replaceBackport","backport","unknownGame","deleteBackport","deleteBackportConfirm","baseVersionBeforePatch","noDlc","deletePatch","deleteDlc","deletePatchConfirm","deleteDlcConfirm","patchBadge","smbConnections","smbDescription","smbName","smbPath","smbUsername","smbPassword","smbActive","smbClearPassword","smbPasswordHint","smbSave","smbCheck","smbNew","smbEdit","smbRemove","smbRemoveConfirm","smbChecked","smbSavedOk","sourceDeleteConfirm","sourceDeleteBlocked","newFolder","folderName","createFolder","folderCreated","invalidFolderName","smbInvalid","smbEnabled","smbDisabled","smbEmpty","ejectStorage","ejectStorageConfirm","ejectedStorage","usbDiskBusy","usbEjectUnconfirmed","usbEjectFailed","usbMountChanged","usbMountBusy","usbPartitionBusy","usbImageBusy","smbGuestAccess","smbReadOnly","remainingTime","librarySort","sortDefault","packageInstallAll","packageMultipleBases"];
       const extendedTranslationCatalogs = {
         "ja-JP": [
           "選択してモードを切り替え", "本体", "本体の設定項目", "概要",
@@ -1963,7 +1977,9 @@
           "このドライブを使用するマウントがあります:\n{path}\n関連するゲームをアンマウントするかアプリを閉じて再試行してください。", "このドライブの別のパーティションがマウントされています:\n{path}\nそのパーティションをアンマウントして再試行してください。", "このドライブ上のイメージが接続されています:\n{path}\nライブラリーでそのゲームをアンマウントして再試行してください。",
           "ゲストアクセス",
           "読み取り専用",
-          "残り時間"
+          "残り時間",
+          "ゲームの並び順", "標準",
+          "すべてのPKGをインストール", "同じゲームの本編が複数あります"
         ],
         "fr-FR": [
           "Sélectionner pour changer de mode", "Console", "Rubriques de la console", "Vue d’ensemble",
@@ -2006,7 +2022,9 @@
           "Un montage utilise ce disque :\n{path}\nDémontez le jeu associé ou fermez l’application, puis réessayez.", "Une autre partition de ce disque est montée :\n{path}\nDémontez cette partition, puis réessayez.", "Une image de ce disque est attachée :\n{path}\nDémontez son jeu dans la bibliothèque, puis réessayez.",
           "Accès invité",
           "Lecture seule",
-          "Temps restant"
+          "Temps restant",
+          "Trier les jeux", "Par défaut",
+          "Installer tous les PKG", "Plusieurs paquets de base pour le même jeu"
         ],
         "es-ES": [
           "Selecciona para cambiar de modo", "Consola", "Secciones de la consola", "Resumen",
@@ -2049,7 +2067,9 @@
           "Un montaje está usando este disco:\n{path}\nDesmonta el juego asociado o cierra la aplicación y vuelve a intentarlo.", "Otra partición de este disco está montada:\n{path}\nDesmonta esa partición y vuelve a intentarlo.", "Hay una imagen conectada desde este disco:\n{path}\nDesmonta su juego en la biblioteca y vuelve a intentarlo.",
           "Acceso de invitado",
           "Solo lectura",
-          "Tiempo restante"
+          "Tiempo restante",
+          "Ordenar juegos", "Predeterminado",
+          "Instalar todos los PKG", "Varias bases para el mismo juego"
         ],
         "de-DE": [
           "Auswählen, um den Modus zu wechseln", "Konsole", "Konsolenbereiche", "Übersicht",
@@ -2092,7 +2112,9 @@
           "Eine Einbindung verwendet dieses Laufwerk:\n{path}\nHänge das zugehörige Spiel aus oder schließe die Anwendung und versuche es erneut.", "Eine andere Partition dieses Laufwerks ist eingebunden:\n{path}\nHänge diese Partition aus und versuche es erneut.", "Ein Abbild auf diesem Laufwerk ist verbunden:\n{path}\nHänge sein Spiel in der Bibliothek aus und versuche es erneut.",
           "Gastzugriff",
           "Nur lesen",
-          "Verbleibend"
+          "Verbleibend",
+          "Spiele sortieren", "Standard",
+          "Alle PKGs installieren", "Mehrere Basispakete für dasselbe Spiel"
         ],
         "it-IT": [
           "Seleziona per cambiare modalità", "Console", "Sezioni della console", "Panoramica",
@@ -2135,7 +2157,9 @@
           "Un montaggio utilizza questo disco:\n{path}\nSmonta il gioco associato o chiudi l’applicazione e riprova.", "Un’altra partizione di questo disco è montata:\n{path}\nSmonta quella partizione e riprova.", "Un’immagine su questo disco è collegata:\n{path}\nSmonta il suo gioco nella libreria e riprova.",
           "Accesso ospite",
           "Sola lettura",
-          "Tempo rimanente"
+          "Tempo rimanente",
+          "Ordina giochi", "Predefinito",
+          "Installa tutti i PKG", "Più pacchetti base per lo stesso gioco"
         ],
         "nl-NL": [
           "Selecteer om van modus te wisselen", "Console", "Consoleonderdelen", "Overzicht",
@@ -2178,7 +2202,9 @@
           "Een koppeling gebruikt deze schijf:\n{path}\nOntkoppel de bijbehorende game of sluit de toepassing en probeer opnieuw.", "Een andere partitie van deze schijf is gekoppeld:\n{path}\nOntkoppel die partitie en probeer opnieuw.", "Een image op deze schijf is aangesloten:\n{path}\nOntkoppel de game in de bibliotheek en probeer opnieuw.",
           "Gasttoegang",
           "Alleen-lezen",
-          "Resterend"
+          "Resterend",
+          "Spellen sorteren", "Standaard",
+          "Alle PKG’s installeren", "Meerdere basispakketten voor hetzelfde spel"
         ],
         "pt-PT": [
           "Selecionar para mudar de modo", "Consola", "Secções da consola", "Visão geral",
@@ -2221,7 +2247,9 @@
           "Uma montagem está a utilizar este disco:\n{path}\nDesmonte o jogo associado ou feche a aplicação e tente novamente.", "Outra partição deste disco está montada:\n{path}\nDesmonte essa partição e tente novamente.", "Uma imagem deste disco está ligada:\n{path}\nDesmonte o respetivo jogo na biblioteca e tente novamente.",
           "Acesso de convidado",
           "Só de leitura",
-          "Tempo restante"
+          "Tempo restante",
+          "Ordenar jogos", "Predefinição",
+          "Instalar todos os PKG", "Vários pacotes base para o mesmo jogo"
         ],
         "ko-KR": [
           "선택하여 모드 전환", "콘솔", "콘솔 메뉴", "개요",
@@ -2264,7 +2292,9 @@
           "다음 마운트가 드라이브를 사용 중입니다:\n{path}\n관련 게임을 마운트 해제하거나 앱을 닫은 후 다시 시도하세요.", "이 드라이브의 다른 파티션이 마운트되어 있습니다:\n{path}\n해당 파티션을 마운트 해제한 후 다시 시도하세요.", "이 드라이브의 이미지가 연결되어 있습니다:\n{path}\n라이브러리에서 해당 게임을 마운트 해제한 후 다시 시도하세요.",
           "게스트 액세스",
           "읽기 전용",
-          "남은 시간"
+          "남은 시간",
+          "게임 정렬", "기본값",
+          "모든 PKG 설치", "같은 게임의 기본 패키지가 여러 개 있습니다"
         ],
         "zh-TW": [
           "選取以切換模式", "主機", "主機選單", "概覽",
@@ -2307,7 +2337,9 @@
           "以下掛載正在使用此磁碟：\n{path}\n請卸載相關遊戲或關閉應用程式後重試。", "此磁碟的另一個分割區已掛載：\n{path}\n請卸載該分割區後重試。", "此磁碟上有已連接的映像檔：\n{path}\n請在遊戲庫中卸載對應遊戲後重試。",
           "訪客存取",
           "唯讀",
-          "剩餘時間"
+          "剩餘時間",
+          "遊戲排序", "預設",
+          "安裝所有 PKG", "同一遊戲有多個本體套件"
         ],
         "zh-CN": [
           "选择以切换模式", "主机", "主机菜单", "概览",
@@ -2350,7 +2382,9 @@
           "以下挂载正在使用此磁盘：\n{path}\n请卸载相关游戏或关闭应用后重试。", "此磁盘的另一个分区已挂载：\n{path}\n请卸载该分区后重试。", "此磁盘上有已连接的镜像：\n{path}\n请在游戏库中卸载对应游戏后重试。",
           "访客访问",
           "只读",
-          "剩余时间"
+          "剩余时间",
+          "游戏排序", "默认",
+          "安装所有 PKG", "同一游戏有多个本体包"
         ],
         "fi-FI": [
           "Vaihda tilaa valitsemalla", "Konsoli", "Konsolin osiot", "Yleiskatsaus",
@@ -2393,7 +2427,9 @@
           "Liitos käyttää tätä levyä:\n{path}\nIrrota siihen liittyvä peli tai sulje sovellus ja yritä uudelleen.", "Tämän levyn toinen osio on liitetty:\n{path}\nIrrota kyseinen osio ja yritä uudelleen.", "Tämän levyn levykuva on liitetty:\n{path}\nIrrota sen peli kirjastossa ja yritä uudelleen.",
           "Vieraskäyttö",
           "Vain luku",
-          "Aikaa jäljellä"
+          "Aikaa jäljellä",
+          "Lajittele pelit", "Oletus",
+          "Asenna kaikki PKG:t", "Samalle pelille on useita peruspaketteja"
         ],
         "sv-SE": [
           "Välj för att byta läge", "Konsol", "Konsolavsnitt", "Översikt",
@@ -2436,7 +2472,9 @@
           "En montering använder den här enheten:\n{path}\nAvmontera det tillhörande spelet eller stäng appen och försök igen.", "En annan partition på enheten är monterad:\n{path}\nAvmontera den partitionen och försök igen.", "En avbild på enheten är ansluten:\n{path}\nAvmontera dess spel i biblioteket och försök igen.",
           "Gäståtkomst",
           "Skrivskyddad",
-          "Tid kvar"
+          "Tid kvar",
+          "Sortera spel", "Standard",
+          "Installera alla PKG", "Flera grundpaket för samma spel"
         ],
         "da-DK": [
           "Vælg for at skifte tilstand", "Konsol", "Konsolafsnit", "Oversigt",
@@ -2479,7 +2517,9 @@
           "En montering bruger dette drev:\n{path}\nAfmontér det tilknyttede spil eller luk appen, og prøv igen.", "En anden partition på dette drev er monteret:\n{path}\nAfmontér den partition, og prøv igen.", "En afbildning på drevet er tilsluttet:\n{path}\nAfmontér dens spil i biblioteket, og prøv igen.",
           "Gæsteadgang",
           "Skrivebeskyttet",
-          "Tid tilbage"
+          "Tid tilbage",
+          "Sortér spil", "Standard",
+          "Installér alle PKG", "Flere grundpakker til samme spil"
         ],
         "no-NO": [
           "Velg for å bytte modus", "Konsoll", "Konsollseksjoner", "Oversikt",
@@ -2522,7 +2562,9 @@
           "En montering bruker denne disken:\n{path}\nAvmonter det tilknyttede spillet eller lukk appen og prøv igjen.", "En annen partisjon på disken er montert:\n{path}\nAvmonter den partisjonen og prøv igjen.", "Et diskbilde på disken er tilkoblet:\n{path}\nAvmonter spillet i biblioteket og prøv igjen.",
           "Gjestetilgang",
           "Skrivebeskyttet",
-          "Tid igjen"
+          "Tid igjen",
+          "Sorter spill", "Standard",
+          "Installer alle PKG", "Flere grunnpakker for samme spill"
         ],
         "pl-PL": [
           "Wybierz, aby zmienić tryb", "Konsola", "Sekcje konsoli", "Przegląd",
@@ -2565,7 +2607,9 @@
           "Punkt montowania korzysta z tego dysku:\n{path}\nOdmontuj powiązaną grę lub zamknij aplikację i spróbuj ponownie.", "Inna partycja tego dysku jest zamontowana:\n{path}\nOdmontuj tę partycję i spróbuj ponownie.", "Obraz na tym dysku jest podłączony:\n{path}\nOdmontuj jego grę w bibliotece i spróbuj ponownie.",
           "Dostęp gościa",
           "Tylko do odczytu",
-          "Pozostało"
+          "Pozostało",
+          "Sortuj gry", "Domyślnie",
+          "Zainstaluj wszystkie PKG", "Kilka pakietów podstawowych tej samej gry"
         ],
         "pt-BR": [
           "Selecione para alternar o modo", "Console", "Seções do console", "Visão geral",
@@ -2608,7 +2652,9 @@
           "Uma montagem está usando este disco:\n{path}\nDesmonte o jogo associado ou feche o aplicativo e tente novamente.", "Outra partição deste disco está montada:\n{path}\nDesmonte essa partição e tente novamente.", "Uma imagem deste disco está montada:\n{path}\nDesmonte o jogo dela na biblioteca e tente novamente.",
           "Acesso de convidado",
           "Somente leitura",
-          "Tempo restante"
+          "Tempo restante",
+          "Ordenar jogos", "Padrão",
+          "Instalar todos os PKGs", "Vários pacotes base para o mesmo jogo"
         ],
         "tr-TR": [
           "Mod değiştirmek için seçin", "Konsol", "Konsol bölümleri", "Genel bakış",
@@ -2651,7 +2697,9 @@
           "Bir bağlama noktası bu sürücüyü kullanıyor:\n{path}\nİlgili oyunun bağlantısını kaldırın veya uygulamayı kapatıp tekrar deneyin.", "Bu sürücünün başka bir bölümü bağlı:\n{path}\nBu bölümün bağlantısını kaldırıp tekrar deneyin.", "Bu sürücüdeki bir imaj bağlı:\n{path}\nKitaplıkta oyunun bağlantısını kaldırıp tekrar deneyin.",
           "Misafir erişimi",
           "Salt okunur",
-          "Kalan süre"
+          "Kalan süre",
+          "Oyunları sırala", "Varsayılan",
+          "Tüm PKG’leri yükle", "Aynı oyun için birden çok temel paket var"
         ],
         "ar-SA": [
           "اختر لتغيير الوضع", "الجهاز", "أقسام الجهاز", "نظرة عامة",
@@ -2694,7 +2742,9 @@
           "تستخدم نقطة تركيب هذا القرص:\n{path}\nألغِ تركيب اللعبة المرتبطة أو أغلق التطبيق ثم أعد المحاولة.", "يوجد قسم آخر مركّب من هذا القرص:\n{path}\nألغِ تركيب هذا القسم ثم أعد المحاولة.", "توجد صورة قرص متصلة من هذا القرص:\n{path}\nألغِ تركيب لعبتها في المكتبة ثم أعد المحاولة.",
           "وصول الضيف",
           "للقراءة فقط",
-          "الوقت المتبقي"
+          "الوقت المتبقي",
+          "ترتيب الألعاب", "افتراضي",
+          "تثبيت جميع حزم PKG", "عدة حزم أساسية للعبة نفسها"
         ],
         "cs-CZ": [
           "Vyberte pro změnu režimu", "Konzole", "Sekce konzole", "Přehled",
@@ -2737,7 +2787,9 @@
           "Připojení používá tento disk:\n{path}\nOdpojte související hru nebo zavřete aplikaci a zkuste to znovu.", "Je připojen jiný oddíl tohoto disku:\n{path}\nOdpojte tento oddíl a zkuste to znovu.", "Obraz na tomto disku je připojen:\n{path}\nOdpojte jeho hru v knihovně a zkuste to znovu.",
           "Přístup hosta",
           "Pouze pro čtení",
-          "Zbývá"
+          "Zbývá",
+          "Řazení her", "Výchozí",
+          "Nainstalovat všechna PKG", "Více základních balíčků pro stejnou hru"
         ],
         "hu-HU": [
           "Válaszd ki a mód váltásához", "Konzol", "Konzol szakaszai", "Áttekintés",
@@ -2780,7 +2832,9 @@
           "Egy csatolás használja ezt a meghajtót:\n{path}\nVálassza le a kapcsolódó játékot, vagy zárja be az alkalmazást, majd próbálja újra.", "A meghajtó másik partíciója csatolva van:\n{path}\nVálassza le ezt a partíciót, majd próbálja újra.", "A meghajtón lévő lemezkép csatlakoztatva van:\n{path}\nVálassza le a játékát a könyvtárban, majd próbálja újra.",
           "Vendéghozzáférés",
           "Csak olvasható",
-          "Hátralévő idő"
+          "Hátralévő idő",
+          "Játékok rendezése", "Alapértelmezett",
+          "Összes PKG telepítése", "Több alapcsomag ugyanahhoz a játékhoz"
         ],
         "el-GR": [
           "Επιλέξτε για αλλαγή λειτουργίας", "Κονσόλα", "Ενότητες κονσόλας", "Επισκόπηση",
@@ -2823,7 +2877,9 @@
           "Μια προσάρτηση χρησιμοποιεί αυτή τη μονάδα:\n{path}\nΑποπροσαρτήστε το σχετικό παιχνίδι ή κλείστε την εφαρμογή και δοκιμάστε ξανά.", "Ένα άλλο διαμέρισμα της μονάδας είναι προσαρτημένο:\n{path}\nΑποπροσαρτήστε το διαμέρισμα και δοκιμάστε ξανά.", "Ένα είδωλο σε αυτή τη μονάδα είναι συνδεδεμένο:\n{path}\nΑποπροσαρτήστε το παιχνίδι του στη βιβλιοθήκη και δοκιμάστε ξανά.",
           "Πρόσβαση επισκέπτη",
           "Μόνο για ανάγνωση",
-          "Χρόνος που απομένει"
+          "Χρόνος που απομένει",
+          "Ταξινόμηση παιχνιδιών", "Προεπιλογή",
+          "Εγκατάσταση όλων των PKG", "Πολλά βασικά πακέτα για το ίδιο παιχνίδι"
         ],
         "ro-RO": [
           "Selectează pentru a schimba modul", "Consolă", "Secțiunile consolei", "Prezentare generală",
@@ -2866,7 +2922,9 @@
           "O montare utilizează acest disc:\n{path}\nDemontează jocul asociat sau închide aplicația și încearcă din nou.", "O altă partiție a discului este montată:\n{path}\nDemontează acea partiție și încearcă din nou.", "O imagine de pe acest disc este atașată:\n{path}\nDemontează jocul ei din bibliotecă și încearcă din nou.",
           "Acces pentru oaspeți",
           "Doar citire",
-          "Timp rămas"
+          "Timp rămas",
+          "Sortare jocuri", "Implicit",
+          "Instalează toate PKG-urile", "Mai multe pachete de bază pentru același joc"
         ],
         "th-TH": [
           "เลือกเพื่อเปลี่ยนโหมด", "คอนโซล", "ส่วนต่าง ๆ ของคอนโซล", "ภาพรวม",
@@ -2909,7 +2967,9 @@
           "มีจุดเมานต์ที่ใช้ไดรฟ์นี้อยู่:\n{path}\nยกเลิกการเมานต์เกมที่เกี่ยวข้องหรือปิดแอปแล้วลองอีกครั้ง", "มีพาร์ทิชันอื่นของไดรฟ์นี้เมานต์อยู่:\n{path}\nยกเลิกการเมานต์พาร์ทิชันนั้นแล้วลองอีกครั้ง", "มีอิมเมจจากไดรฟ์นี้เชื่อมต่ออยู่:\n{path}\nยกเลิกการเมานต์เกมนั้นในคลังแล้วลองอีกครั้ง",
           "การเข้าถึงแบบผู้เยี่ยมชม",
           "อ่านอย่างเดียว",
-          "เวลาที่เหลือ"
+          "เวลาที่เหลือ",
+          "เรียงเกม", "ค่าเริ่มต้น",
+          "ติดตั้ง PKG ทั้งหมด", "มีแพ็กเกจหลักหลายชุดสำหรับเกมเดียวกัน"
         ],
         "vi-VN": [
           "Chọn để chuyển chế độ", "Máy chơi game", "Các mục của máy chơi game", "Tổng quan",
@@ -2952,7 +3012,9 @@
           "Một điểm gắn đang dùng ổ đĩa này:\n{path}\nTháo gắn trò chơi liên quan hoặc đóng ứng dụng rồi thử lại.", "Một phân vùng khác của ổ đĩa này đang được gắn:\n{path}\nTháo gắn phân vùng đó rồi thử lại.", "Một ảnh đĩa trên ổ đĩa này đang được kết nối:\n{path}\nTháo gắn trò chơi của ảnh đĩa trong thư viện rồi thử lại.",
           "Truy cập khách",
           "Chỉ đọc",
-          "Thời gian còn lại"
+          "Thời gian còn lại",
+          "Sắp xếp trò chơi", "Mặc định",
+          "Cài tất cả PKG", "Có nhiều gói gốc cho cùng một trò chơi"
         ],
         "id-ID": [
           "Pilih untuk mengganti mode", "Konsol", "Bagian konsol", "Ringkasan",
@@ -2995,7 +3057,9 @@
           "Sebuah mount menggunakan drive ini:\n{path}\nLepaskan mount game terkait atau tutup aplikasinya, lalu coba lagi.", "Partisi lain pada drive ini terpasang:\n{path}\nLepaskan partisi tersebut, lalu coba lagi.", "Image pada drive ini terhubung:\n{path}\nLepaskan mount game-nya di pustaka, lalu coba lagi.",
           "Akses tamu",
           "Hanya baca",
-          "Waktu tersisa"
+          "Waktu tersisa",
+          "Urutkan game", "Bawaan",
+          "Instal semua PKG", "Ada beberapa paket dasar untuk game yang sama"
         ],
         "uk-UA": [
           "Натисніть, щоб змінити режим", "Приставка", "Розділи приставки", "Огляд",
@@ -3038,7 +3102,9 @@
           "Диск використовується точкою монтування:\n{path}\nВідмонтуйте пов’язану гру або закрийте застосунок і повторіть спробу.", "Змонтовано інший розділ цього диска:\n{path}\nВідмонтуйте цей розділ і повторіть спробу.", "З диска підключено образ:\n{path}\nВідмонтуйте його гру в бібліотеці та повторіть спробу.",
           "Гостьовий доступ",
           "Лише читання",
-          "Залишилося"
+          "Залишилося",
+          "Сортування ігор", "Типово",
+          "Встановити всі PKG", "Кілька базових пакетів однієї гри"
         ],
       };
       for (const [locale, values] of Object.entries(extendedTranslationCatalogs)) {
@@ -3198,7 +3264,7 @@
         storage_busy: "busyStorage",
         storage_unavailable: "busyStorageUnavailable",
         pkg_invalid: "packageInvalid", pkg_base_missing: "packageBaseMissing", pkg_already_installed: "packageInstalled", pkg_queued: "packageQueued", pkg_queue_full: "packageQueueFull",
-        pkg_stream_lost: "packageStreamLost", pkg_source_changed: "sourceUnavailable"
+        pkg_multiple_bases: "packageMultipleBases", pkg_stream_lost: "packageStreamLost", pkg_source_changed: "sourceUnavailable"
       };
 
       function operationErrorMessage(reason, fallback, details = {}) {
@@ -3381,7 +3447,7 @@
       function filteredGames() {
         const query = $("search").value.trim().toLocaleLowerCase(currentLanguage);
         const filter = $("filter").value;
-        return state.games.filter((game) => {
+        const games = state.games.filter((game) => {
           const matchesFilter = filter === "all" ||
             (filter === "folder" && game.source_type === "folder") ||
             (filter === "image" && game.image_backed) ||
@@ -3392,6 +3458,16 @@
           return [game.title_name, game.title_id, game.content_id, game.path]
             .some((value) => String(value || "").toLocaleLowerCase(currentLanguage).includes(query));
         });
+        const order = $("librarySort").value;
+        if (order === "asc" || order === "desc") {
+          const direction = order === "asc" ? 1 : -1;
+          const compare = typeof Intl !== "undefined" && Intl.Collator
+            ? new Intl.Collator(currentLanguage, { numeric: true, sensitivity: "base" }).compare
+            : (a, b) => a.toLowerCase().localeCompare(b.toLowerCase());
+          games.sort((a, b) => direction * compare(a.title_name || a.title_id, b.title_name || b.title_id)
+            || a.title_id.localeCompare(b.title_id));
+        }
+        return games;
       }
 
       function renderGames() {
@@ -4897,14 +4973,66 @@
         }
         window.scrollTo(0, 0);
         focusControl($({ library: "libraryTab", console: "consoleTab", packages: "packagesTab" }[view]));
+        syncTabHistory();
         if (view === "packages") { refreshPackages(); refreshStorage(); }
       }
 
-      function switchMainTab(direction) {
+      function switchMainTab(direction, source = "key") {
         if (activeDialog() || (!playStationBrowser && isNativeEditor(document.activeElement))) return;
+        if (playStationBrowser) {
+          // One shoulder press can also arrive through the Gamepad API.
+          const now = performance.now(), last = navigation.lastTabInput;
+          if (last && last.source !== source && last.direction === direction && now - last.time < 120) return;
+          navigation.lastTabInput = { source, direction, time: now };
+        }
         const views = ["library", "packages", "console"];
         const index = views.indexOf(navigation.view);
         switchView(views[(index + direction + views.length) % views.length]);
+      }
+
+      function initializeTabHistory() {
+        const noop = () => {};
+        if (!playStationBrowser) return noop;
+        // Some PS5 browsers expose L1/R1 only as Back/Forward. Keep the
+        // library at the first entry so Circle can still leave the card.
+        const readSlot = state => state?.shadowmountTabs === 1 && [-1, 0, 1].includes(state.slot)
+          ? state.slot : null;
+        let current, pending = null;
+        try {
+          current = readSlot(history.state);
+          if (current === null) {
+            history.replaceState({ shadowmountTabs: 1, slot: -1 }, "");
+            history.pushState({ shadowmountTabs: 1, slot: 0 }, "");
+            history.pushState({ shadowmountTabs: 1, slot: 1 }, "");
+            current = 1;
+          }
+        } catch (_) { return noop; }
+
+        function sync() {
+          if (pending !== null || current === null) return;
+          const target = navigation.view === "library" && !activeDialog() ? -1 : 0;
+          if (current === target) return;
+          pending = target;
+          try { history.go(target - current); }
+          catch (_) { pending = current = null; }
+        }
+        window.addEventListener("popstate", event => {
+          const next = readSlot(event.state);
+          const previous = current;
+          const restoring = next === pending;
+          current = next;
+          pending = null;
+          if (next === null) return;
+          if (!restoring && previous !== null && next !== previous) {
+            const direction = next < previous ? -1 : 1;
+            if (activeDialog()) {
+              if (direction < 0) goBack();
+            } else switchMainTab(direction, "history");
+          }
+          sync();
+        });
+        sync();
+        return sync;
       }
 
       function navigate(direction) {
@@ -4995,6 +5123,12 @@
         const browser = state.browserFiles.length > 0;
         const count = browser ? state.browserFiles.length : queue.length;
         const running = browser ? state.browserBatchRunning : state.packageQueue?.queue_running;
+        const installAll = $("packageInstallAll");
+        installAll.hidden = !state.packages?.path;
+        installAll.disabled = installAll.hidden || count > 0 || running || state.browserBatchRunning ||
+          state.packageQueueLoading || Boolean(state.storageJob?.active) ||
+          !(state.packages.offset || state.packages.truncated || entries.some(entry =>
+            entry.installable && entry.kind && !entry.directory && !(entry.kind === "base" && entry.base_installed)));
         $("packageQueueStart").disabled = !count || running || state.browserBatchRunning || Boolean(state.storageJob?.active) || state.packageQueueLoading;
         $("packageQueueClear").disabled = count <= (running ? 1 : 0) || state.packageQueueLoading ||
           (state.browserBatchRunning && !state.browserStream);
@@ -5079,14 +5213,24 @@
         finally { state.packageQueueLoading = false; updatePackageActions(); }
       }
 
+      async function installFolderPackages() {
+        const path = state.packages?.path;
+        if (!path || $("packageInstallAll").disabled) return;
+        const order = ["base", "patch", "dlc"].map(packageKind).join(" → ");
+        if (!await confirmAction(t("packageInstallAll") + "?\n\n" + path + "\n" + order)) return;
+        if (state.packages?.path === path && !$("packageInstallAll").disabled)
+          await changePackageQueue("start_folder", path);
+      }
+
       async function changePackageQueue(action, path) {
+        const starting = action === "start" || action === "start_folder";
         if (state.packageQueueLoading || state.browserBatchRunning) return;
         const trigger = document.activeElement;
         state.packageQueueLoading = true;
         updatePackageActions();
         try {
           const data = await api("/packages/queue", { action, ...(path ? { path } : {}) });
-          if (action === "start") { renderStorageJob(data); scheduleStorageJobPoll(); focusControl($("cancelTransfer")); }
+          if (starting) { renderStorageJob(data); scheduleStorageJobPoll(); focusControl($("cancelTransfer")); }
           else {
             state.packageQueue = data;
             if (action === "add" && state.browserFiles.length) clearBrowserPackages();
@@ -5096,7 +5240,7 @@
         finally {
           state.packageQueueLoading = false;
           updatePackageActions();
-          if (action === "start") refreshPackageQueue();
+          if (starting) refreshPackageQueue();
           else if (navigation.view === "packages" && !activeDialog() && trigger && (!trigger.isConnected || trigger.disabled)) {
             const next = action === "remove" ? $("packageQueueList").querySelector("button:not(:disabled)")
               : $("packageList").querySelector(".package-enqueue:not(:disabled)");
@@ -5752,6 +5896,7 @@
 
       function syncDialogFocus() {
         const dialog = activeDialog();
+        syncTabHistory();
         if (playStationBrowser) {
           if (dialog) dialog.inert = false;
           else {
@@ -5790,9 +5935,10 @@
         const aliases = { Left: "ArrowLeft", Right: "ArrowRight", Up: "ArrowUp", Down: "ArrowDown", Esc: "Escape", Spacebar: " " };
         const legacyKeys = { 9: "Tab", 13: "Enter", 27: "Escape", 32: " ", 33: "PageUp", 34: "PageDown", 37: "ArrowLeft", 38: "ArrowUp", 39: "ArrowRight", 40: "ArrowDown", 166: "BrowserBack", 167: "BrowserForward" };
         const key = aliases[event.key] || (event.key && event.key !== "Unidentified" ? event.key : legacyKeys[event.keyCode]);
-        if (playStationBrowser && key === "BrowserForward") {
+        if (playStationBrowser && (key === "BrowserForward" ||
+            (key === "BrowserBack" && !dialog && navigation.view === "console"))) {
           event.preventDefault();
-          if (!event.repeat) switchMainTab(1);
+          if (!event.repeat) switchMainTab(key === "BrowserForward" ? 1 : -1);
           return;
         }
         if (!dialog && !isNativeEditor(document.activeElement) && !event.altKey && !event.ctrlKey && !event.metaKey &&
@@ -5872,7 +6018,7 @@
         const repeatable = ["up", "down", "left", "right"].includes(command);
         if (command && (changed || (repeatable && now >= navigation.padRepeatAt))) {
           if (now - navigation.keyboardAt > 100) {
-            if (command === "previousTab" || command === "nextTab") switchMainTab(command === "previousTab" ? -1 : 1);
+            if (command === "previousTab" || command === "nextTab") switchMainTab(command === "previousTab" ? -1 : 1, "gamepad");
             else if (command === "back") goBack();
             else if (command === "accept") {
               const target = document.activeElement;
@@ -5931,6 +6077,7 @@
       $("packageHome").addEventListener("click", () => refreshPackages("", true));
       $("packageUp").addEventListener("click", () => refreshPackages(state.packages?.parent || "", true));
       $("packageRefresh").addEventListener("click", () => { refreshPackages(); refreshStorage(); });
+      $("packageInstallAll").addEventListener("click", installFolderPackages);
       $("packageQueueStart").addEventListener("click", () => state.browserFiles.length ? streamPackage() : changePackageQueue("start"));
       $("packageQueueClear").addEventListener("click", () => state.browserFiles.length ? clearBrowserPackages() : changePackageQueue("clear"));
       $("packageChoose").disabled = playStationBrowser;
@@ -5994,6 +6141,7 @@
           $("games").querySelectorAll(".game-open").forEach(item => { item.tabIndex = playStationBrowser || item === event.target ? 0 : -1; });
         }
       });
+      const syncTabHistory = initializeTabHistory();
       const dialogObserver = new MutationObserver(syncDialogFocus);
       document.querySelectorAll(".modal").forEach(dialog => dialogObserver.observe(dialog, { attributes: true, attributeFilter: ["hidden"] }));
       document.addEventListener("keydown", handleNavigationKey);
@@ -6013,6 +6161,16 @@
 
       $("search").addEventListener("input", renderGames);
       $("filter").addEventListener("change", renderGames);
+      const librarySort = $("librarySort");
+      try {
+        const saved = localStorage.getItem("shadowmount.librarySort");
+        if (saved === "asc" || saved === "desc") librarySort.value = saved;
+      } catch (_) { /* Storage may be disabled. */ }
+      librarySort.addEventListener("change", () => {
+        try { localStorage.setItem("shadowmount.librarySort", librarySort.value); }
+        catch (_) { /* Keep the in-memory selection. */ }
+        renderGames();
+      });
       $("language").addEventListener("click", () => {
         $("languageModal").hidden = false;
         $("language").setAttribute("aria-expanded", "true");

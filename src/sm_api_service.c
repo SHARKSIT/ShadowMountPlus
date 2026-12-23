@@ -1,4 +1,5 @@
 #include "sm_platform.h"
+#include "sm_thread.h"
 
 #include <arpa/inet.h>
 #include <dirent.h>
@@ -198,6 +199,11 @@ typedef struct {
   pkg_kind_t pkg_current_kind;
 } storage_job_snapshot_t;
 
+typedef struct {
+  sm_pkg_info_t entries[SM_PKG_QUEUE_MAX];
+  size_t count;
+} package_batch_t;
+
 static sm_api_service_state_t g_api = {
     .mutex = PTHREAD_MUTEX_INITIALIZER,
     .cond = PTHREAD_COND_INITIALIZER,
@@ -220,7 +226,8 @@ static void handle_storage_eject(struct MHD_Connection *connection, struct json_
 static void handle_file_listing(struct MHD_Connection *connection, struct json_object *request, bool packages);
 static void handle_backport_operation(struct MHD_Connection *connection, struct json_object *request,
                                       game_storage_operation_t operation);
-static void handle_package_install(struct MHD_Connection *connection, struct json_object *request, bool streaming, bool from_queue);
+static void handle_package_install(struct MHD_Connection *connection, struct json_object *request,
+                                   bool streaming, bool from_queue, const package_batch_t *batch);
 static void handle_package_queue(struct MHD_Connection *connection, struct json_object *request);
 static void handle_source_install(struct MHD_Connection *connection, struct json_object *request);
 static void handle_source_delete(struct MHD_Connection *connection, struct json_object *request);
@@ -1530,10 +1537,10 @@ static void handle_games(struct MHD_Connection *fd,
     return;
   }
 
-  bool built = true;
+  runtime_config_t *cfg = sm_config_snapshot_new();
+  bool built = cfg != NULL;
   bool cancelled = false;
-  const runtime_config_t cfg = runtime_config();
-  for (size_t i = 0; i < count; ++i) {
+  for (size_t i = 0; built && i < count; ++i) {
     if (api_listener_stop_requested(NULL)) {
       cancelled = true;
       break;
@@ -1544,7 +1551,7 @@ static void handle_games(struct MHD_Connection *fd,
     bool installed_pkg = resolve_installed_pkg_game(snapshot[i].title_id,
                                                     game_metadata, &package);
     struct json_object *game = game_to_json(
-        installed_pkg ? &package : &snapshot[i], game_metadata, &cfg,
+        installed_pkg ? &package : &snapshot[i], game_metadata, cfg,
         installed_pkg, include_size, true);
     if (!game || json_object_array_add(games, game) != 0) {
       if (game)
@@ -1564,7 +1571,7 @@ static void handle_games(struct MHD_Connection *fd,
     sm_game_cache_snapshot_entry_t package;
     if (!resolve_installed_pkg_game(metadata[i].title_id, &metadata[i], &package))
       continue;
-    struct json_object *game = game_to_json(&package, &metadata[i], &cfg, true,
+    struct json_object *game = game_to_json(&package, &metadata[i], cfg, true,
                                            include_size, true);
     if (!game || json_object_array_add(games, game) != 0) {
       if (game)
@@ -1572,6 +1579,7 @@ static void handle_games(struct MHD_Connection *fd,
       built = false;
     }
   }
+  free(cfg);
   free(metadata);
   free(snapshot);
   if (cancelled) {
@@ -1941,9 +1949,11 @@ static void handle_game_info(struct MHD_Connection *connection,
                         strerror(status));
     return;
   }
-  const runtime_config_t cfg = runtime_config();
-  struct json_object *response =
-      game_to_json(&game_entry, game_metadata, &cfg, installed_pkg, true, false);
+  runtime_config_t *cfg = sm_config_snapshot_new();
+  struct json_object *response = cfg
+      ? game_to_json(&game_entry, game_metadata, cfg, installed_pkg, true, false)
+      : NULL;
+  free(cfg);
   free(metadata);
   if (!response) {
     send_out_of_memory_response(connection);
@@ -2200,6 +2210,7 @@ static const char *operation_error_message(int status, const char *reason) {
       {"pkg_source_changed", "the PKG changed during installation"},
       {"pkg_already_installed", "the base game is already installed"},
       {"pkg_queued", "the package is already queued"},
+      {"pkg_multiple_bases", "multiple base packages for the same title"},
       {"pkg_queue_full", "the installation queue is full (32 packages)"},
   };
   if (reason && reason[0] != '\0') {
@@ -2523,7 +2534,7 @@ oom:
 }
 
 static void handle_settings(struct MHD_Connection *connection) {
-  runtime_config_t cfg = runtime_config();
+  const sm_config_options_t cfg = sm_config_options();
   struct json_object *response = new_status_response(0);
   struct json_object *scan_paths = json_object_new_array();
   if (!response || !scan_paths) {
@@ -2579,7 +2590,7 @@ static void handle_settings(struct MHD_Connection *connection) {
 
 static void handle_settings_update(struct MHD_Connection *connection,
                                    struct json_object *request) {
-  runtime_config_t current_cfg = runtime_config();
+  const sm_config_options_t current_cfg = sm_config_options();
   bool debug_enabled = false;
   bool quiet_mode = false;
   bool update_emulators = false;
@@ -3091,30 +3102,36 @@ static void handle_game_fakelib(struct MHD_Connection *connection,
                         strerror(status));
     return;
   }
-  const runtime_config_t cfg = runtime_config();
-  sm_fakelib_mode_t effective_mode = sm_config_title_fakelib_mode(&cfg, title_id);
+  runtime_config_t *cfg = sm_config_snapshot_new();
+  if (!cfg) {
+    send_out_of_memory_response(connection);
+    return;
+  }
+  sm_fakelib_mode_t effective_mode = sm_config_title_fakelib_mode(cfg, title_id);
   bool enabled = effective_mode != SM_FAKELIB_DISABLED;
   struct json_object *response = new_status_response(0);
   if (!response || !add_json_string(response, "title_id", title_id) ||
       !add_json_bool(response, "fakelib_enabled", enabled) ||
       !add_json_bool(response, "ignore_global_fakelib",
-                     sm_config_title_global_fakelib_excluded(&cfg, title_id)) ||
+                     sm_config_title_global_fakelib_excluded(cfg, title_id)) ||
       !add_json_string(response, "fakelib_mode",
                        sm_config_fakelib_mode_name(effective_mode)) ||
       !add_json_string(response, "fakelib_default_mode",
-                       sm_config_fakelib_mode_name(cfg.fakelib_default_mode)) ||
+                       sm_config_fakelib_mode_name(cfg->fakelib_default_mode)) ||
       !add_json_string(response, "fakelib_mode_override",
                        sm_config_fakelib_mode_name(
-                           sm_config_title_fakelib_override(&cfg, title_id))) ||
+                           sm_config_title_fakelib_override(cfg, title_id))) ||
       !add_json_bool(response, "fakelib_effective_enabled",
-                     enabled && cfg.backport_fakelib_enabled) ||
+                     enabled && cfg->backport_fakelib_enabled) ||
       !add_json_bool(response, "saved", true) ||
       !add_json_bool(response, "applies_on_next_launch", true)) {
+    free(cfg);
     if (response)
       json_object_put(response);
     send_out_of_memory_response(connection);
     return;
   }
+  free(cfg);
   (void)send_json_object(connection, 200, response);
   json_object_put(response);
 }
@@ -3189,11 +3206,11 @@ static void dispatch_request(struct MHD_Connection *connection,
   } else if (strcmp(route, SM_API_ROUTE_BACKPORT_DELETE) == 0) {
     handle_backport_operation(connection, json, GAME_STORAGE_DELETE);
   } else if (strcmp(route, SM_API_ROUTE_PACKAGE_INSTALL) == 0) {
-    handle_package_install(connection, json, false, false);
+    handle_package_install(connection, json, false, false, NULL);
   } else if (strcmp(route, SM_API_ROUTE_PACKAGE_QUEUE) == 0) {
     handle_package_queue(connection, json);
   } else if (strcmp(route, SM_API_ROUTE_PACKAGE_STREAM) == 0) {
-    handle_package_install(connection, json, true, false);
+    handle_package_install(connection, json, true, false, NULL);
   } else if (strcmp(route, SM_API_ROUTE_PACKAGE_RANGE) == 0) {
     handle_package_range(connection, json);
   } else {
@@ -3370,6 +3387,9 @@ static int release_storage_source_runtime(const char *physical_path,
     return EBUSY;
   }
 
+  SM_SCOPED_IMAGE_CHAIN image_chain = sm_image_chain_alloc();
+  if (!image_chain)
+    return ENOMEM;
   sm_game_cache_snapshot_entry_t *snapshot = NULL;
   size_t count = 0;
   if (!sm_game_cache_snapshot(&snapshot, &count))
@@ -3402,7 +3422,6 @@ static int release_storage_source_runtime(const char *physical_path,
     return ENOENT;
   }
 
-  char image_chain[MAX_IMAGE_CHAIN_DEPTH][MAX_PATH];
   size_t image_count = 0;
   if (read_mount_image_chain(title_id, image_chain, &image_count)) {
     for (size_t layer = image_count; layer > 0; --layer) {
@@ -3453,8 +3472,13 @@ static void update_moved_source_links(const char *source,
   if (!sm_game_cache_snapshot(&snapshot, &count))
     return;
 
+  SM_SCOPED_IMAGE_CHAIN image_chain = sm_image_chain_alloc();
+  if (!image_chain) {
+    log_debug("  [API] insufficient memory for moved image links");
+    free(snapshot);
+    return;
+  }
   for (size_t i = 0; i < count; ++i) {
-    char image_chain[MAX_IMAGE_CHAIN_DEPTH][MAX_PATH];
     size_t image_count = 0;
     if (read_mount_image_chain(snapshot[i].title_id, image_chain,
                                &image_count)) {
@@ -4393,17 +4417,9 @@ static int launch_storage_job(const char *title_id,
   copy_storage_job_snapshot_locked(accepted_out);
   pthread_mutex_unlock(&g_storage_job.mutex);
 
-  pthread_attr_t attr;
-  int rc = pthread_attr_init(&attr);
-  bool attr_initialized = rc == 0;
-  if (attr_initialized)
-    rc = pthread_attr_setdetachstate(&attr, PTHREAD_CREATE_DETACHED);
   pthread_t thread;
-  if (rc == 0)
-    rc = pthread_create(&thread, &attr, storage_job_thread_main,
-                        (void *)(uintptr_t)job_id);
-  if (attr_initialized)
-    (void)pthread_attr_destroy(&attr);
+  int rc = sm_thread_create(&thread, true, storage_job_thread_main,
+                            (void *)(uintptr_t)job_id);
   if (rc != 0) {
     finish_storage_job(job_id, rc, false, NULL);
     return rc;
@@ -4792,6 +4808,12 @@ static bool package_base_queued_locked(const char *title_id) {
   return false;
 }
 
+static bool same_package(const sm_pkg_info_t *a, const sm_pkg_info_t *b) {
+  return !strcmp(a->path, b->path) ||
+      (a->pkg_kind == b->pkg_kind && !strcmp(a->content_id, b->content_id) &&
+       !strcmp(a->app_ver, b->app_ver));
+}
+
 static int enqueue_package_locked(const sm_pkg_info_t *info, bool installed) {
   if (info->pkg_kind == PKG_KIND_BASE && installed && !sm_pkg_is_media_remaster(info)) return EALREADY;
   if (info->pkg_kind != PKG_KIND_BASE && !installed &&
@@ -4799,13 +4821,80 @@ static int enqueue_package_locked(const sm_pkg_info_t *info, bool installed) {
   if (g_storage_job.operation == GAME_STORAGE_INSTALL && storage_job_is_active(g_storage_job.state) &&
       !strcmp(g_storage_job.source, info->path)) return EEXIST;
   for (size_t i = 0; i < g_storage_job.pkg_queue_count; ++i)
-    if (!strcmp(g_storage_job.pkg_queue[i].path, info->path) ||
-        (g_storage_job.pkg_queue[i].pkg_kind == info->pkg_kind &&
-         !strcmp(g_storage_job.pkg_queue[i].content_id, info->content_id) &&
-         !strcmp(g_storage_job.pkg_queue[i].app_ver, info->app_ver))) return EEXIST;
+    if (same_package(&g_storage_job.pkg_queue[i], info)) return EEXIST;
   if (g_storage_job.pkg_queue_count == SM_PKG_QUEUE_MAX) return ENOSPC;
   g_storage_job.pkg_queue[g_storage_job.pkg_queue_count++] = *info;
   if (g_storage_job.pkg_queue_running) ++g_storage_job.pkg_queue_total;
+  return 0;
+}
+
+static int compare_folder_packages(const void *left, const void *right) {
+  const sm_pkg_info_t *a = left, *b = right;
+  // PKG_KIND_BASE, PKG_KIND_PATCH, PKG_KIND_DLC in dependency order.
+  if (a->pkg_kind != b->pkg_kind) return (int)a->pkg_kind - (int)b->pkg_kind;
+  int result = strcmp(a->title_id, b->title_id);
+  if (!result) result = strcmp(a->app_ver, b->app_ver);
+  return result ? result : strcmp(a->path, b->path);
+}
+
+// Build the complete batch outside the storage lock. No browser pagination
+// or partial queue changes if the directory is unreadable or over capacity.
+static int collect_folder_packages(const char *folder, package_batch_t *batch) {
+  DIR *directory = opendir(folder);
+  if (!directory) return errno ? errno : EIO;
+  int status = 0;
+  bool installed = false;
+  for (;;) {
+    if (api_listener_stop_requested(NULL) || runtime_sleep_mode_active()) {
+      status = ECANCELED;
+      break;
+    }
+    errno = 0;
+    struct dirent *entry = readdir(directory);
+    if (!entry) {
+#ifdef SM_VFS_ENABLED
+      status = sm_vfs_dir_error(directory);
+#else
+      status = errno;
+#endif
+      break;
+    }
+    size_t n = strlen(entry->d_name);
+    if (entry->d_name[0] == '.' || n < 5 || strcasecmp(entry->d_name + n - 4, ".pkg")) continue;
+    char path[MAX_PATH];
+    int length = snprintf(path, sizeof(path), "%s/%s", folder, entry->d_name);
+    if (length < 0 || (size_t)length >= sizeof(path)) { status = ENAMETOOLONG; break; }
+    struct stat st;
+    if (lstat(path, &st) != 0) { status = errno ? errno : EIO; break; }
+    sm_pkg_info_t info;
+    if (!S_ISREG(st.st_mode) || sm_pkg_is_installed_content_path(path) ||
+        !sm_pkg_parse_file(path, &st, &info)) continue;
+    if (info.pkg_kind == PKG_KIND_BASE && package_base_installed(info.title_id, NULL)) {
+      installed = true;
+      continue;
+    }
+    size_t i = 0;
+    while (i < batch->count && !same_package(&batch->entries[i], &info)) ++i;
+    if (i < batch->count) continue;
+    if (batch->count == SM_PKG_QUEUE_MAX) { status = ENOSPC; break; }
+    batch->entries[batch->count++] = info;
+  }
+  closedir(directory);
+  if (status) return status;
+  if (!batch->count) return installed ? EALREADY : EINVAL;
+  qsort(batch->entries, batch->count, sizeof(batch->entries[0]), compare_folder_packages);
+  size_t bases = 0;
+  while (bases < batch->count && batch->entries[bases].pkg_kind == PKG_KIND_BASE) {
+    if (bases && !strcmp(batch->entries[bases - 1].title_id, batch->entries[bases].title_id))
+      return EEXIST;
+    ++bases;
+  }
+  for (size_t i = bases; i < batch->count; ++i) {
+    const char *title = batch->entries[i].title_id;
+    size_t j = 0;
+    while (j < bases && strcmp(batch->entries[j].title_id, title)) ++j;
+    if (j == bases && !package_base_installed(title, NULL)) return ENOENT;
+  }
   return 0;
 }
 
@@ -5149,12 +5238,16 @@ typedef struct {
   int result;
   sm_pkg_native_metadata_t metadata;
   sm_pkg_native_info_t info;
-  sm_pkg_native_playgo_t playgo;
+  struct {
+    sm_pkg_native_playgo_t playgo;
+    char uri[3072];
+  } *buffers;
 } pkg_submit_t;
 
 static void *submit_native_package(void *opaque) {
   pkg_submit_t *submission = opaque;
-  submission->result = sceAppInstUtilInstallByPackage(&submission->metadata, &submission->info, &submission->playgo);
+  submission->result = sceAppInstUtilInstallByPackage(
+      &submission->metadata, &submission->info, &submission->buffers->playgo);
   atomic_store(&submission->done, true);
   return NULL;
 }
@@ -5225,19 +5318,28 @@ static int prepare_package_uri(pkg_job_context_t *ctx, const char *source,
         : sm_pkg_server_start(&ctx->server, resolved, token, &port);
     if (status) return status;
   }
-  char encoded[MAX_PATH * 3];
+  int length = snprintf(uri, capacity, "http://%s:%u/%s/",
+                        sm_pkg_server_host(ctx->server), port, token);
+  if (length < 0 || (size_t)length >= capacity)
+    return ENAMETOOLONG;
   const char *name = strrchr(source, '/');
   name = name ? name + 1 : source;
   static const char hex[] = "0123456789ABCDEF";
-  size_t used = 0;
+  size_t used = (size_t)length;
   for (const unsigned char *p = (const unsigned char *)name; *p; ++p) {
-    if (isalnum(*p) || *p == '.' || *p == '-' || *p == '_') encoded[used++] = *p;
-    else { encoded[used++] = '%'; encoded[used++] = hex[*p >> 4]; encoded[used++] = hex[*p & 15]; }
+    bool plain = isalnum(*p) || *p == '.' || *p == '-' || *p == '_';
+    if (capacity - used <= (plain ? 1u : 3u))
+      return ENAMETOOLONG;
+    if (plain) {
+      uri[used++] = *p;
+    } else {
+      uri[used++] = '%';
+      uri[used++] = hex[*p >> 4];
+      uri[used++] = hex[*p & 15];
+    }
   }
-  encoded[used] = 0;
-  int length = snprintf(uri, capacity, "http://%s:%u/%s/%s",
-                        sm_pkg_server_host(ctx->server), port, token, encoded);
-  return length < 0 || (size_t)length >= capacity ? ENAMETOOLONG : 0;
+  uri[used] = '\0';
+  return 0;
 }
 
 static void *package_install_thread(void *opaque) {
@@ -5267,7 +5369,6 @@ static void *package_install_thread(void *opaque) {
     atomic_init(&submission.done, false);
     bool submitted = false;
     pthread_t submitter;
-    char uri[3072];
     const char *phase = "prepare";
     const char *error = runtime_mutation_block_reason();
     if (error) status = EBUSY;
@@ -5326,7 +5427,12 @@ static void *package_install_thread(void *opaque) {
       g_storage_job.state = STORAGE_JOB_INSTALLING;
       g_storage_job.transfer_started_us = monotonic_time_us();
       pthread_mutex_unlock(&g_storage_job.mutex);
-      status = prepare_package_uri(&ctx, source, resolved, size, token, port, uri, sizeof(uri));
+      // Both buffers must remain live until the native submission has joined.
+      submission.buffers = calloc(1, sizeof(*submission.buffers));
+      status = submission.buffers
+          ? prepare_package_uri(&ctx, source, resolved, size, token, port,
+                                submission.buffers->uri, sizeof(submission.buffers->uri))
+          : ENOMEM;
       if (!ctx.stream) ctx.expected = &info;
     }
     if (!status && package_install_cancelled(&ctx)) status = ctx.failure ? ctx.failure : ECANCELED;
@@ -5354,10 +5460,11 @@ static void *package_install_thread(void *opaque) {
       }
     }
     if (!status) {
-      submission.metadata.uri = uri;
+      submission.metadata.uri = submission.buffers->uri;
       submission.metadata.ex_uri = submission.metadata.scenario = submission.metadata.content_id = submission.metadata.icon = "";
       submission.metadata.name = info.title_name;
-      status = pthread_create(&submitter, NULL, submit_native_package, &submission);
+      status = sm_thread_create(&submitter, false, submit_native_package,
+                                &submission);
       submitted = status == 0;
     }
     while (!status && !atomic_load(&submission.done)) {
@@ -5535,6 +5642,7 @@ static void *package_install_thread(void *opaque) {
         log_debug("  [PKG] native cancel failed: job=%llu code=0x%08X", (unsigned long long)id, (unsigned)cancelled);
     }
     if (submitted) pthread_join(submitter, NULL);
+    free(submission.buffers);
     if (!status) {
       installed_any = true;
       invalidate_app_db_title_cache();
@@ -5573,10 +5681,11 @@ static void *package_install_thread(void *opaque) {
   }
 }
 
-static void handle_package_install(struct MHD_Connection *connection, struct json_object *request, bool streaming, bool from_queue) {
-  const runtime_config_t cfg = runtime_config();
+static void handle_package_install(struct MHD_Connection *connection, struct json_object *request,
+                                   bool streaming, bool from_queue, const package_batch_t *batch) {
+  const sm_config_options_t cfg = sm_config_options();
   char source[MAX_PATH];
-  const char *path = package_string(request, streaming ? "name" : "path");
+  const char *path = batch ? batch->entries[0].path : package_string(request, streaming ? "name" : "path");
   uint64_t size = 0;
   int status = 0;
   sm_pkg_info_t info = {0};
@@ -5607,7 +5716,14 @@ static void handle_package_install(struct MHD_Connection *connection, struct jso
     pthread_mutex_unlock(&g_storage_job.mutex);
     send_operation_error_response(connection, EBUSY, "storage_busy"); return;
   }
-  if (from_queue && (!g_storage_job.pkg_queue_count || strcmp(g_storage_job.pkg_queue[0].path, source))) {
+  if (batch) {
+    if (g_storage_job.pkg_queue_count || g_storage_job.pkg_queue_running) {
+      pthread_mutex_unlock(&g_storage_job.mutex);
+      send_operation_error_response(connection, EBUSY, "storage_busy"); return;
+    }
+    memcpy(g_storage_job.pkg_queue, batch->entries, batch->count * sizeof(batch->entries[0]));
+    g_storage_job.pkg_queue_count = batch->count;
+  } else if (from_queue && (!g_storage_job.pkg_queue_count || strcmp(g_storage_job.pkg_queue[0].path, source))) {
     pthread_mutex_unlock(&g_storage_job.mutex);
     send_operation_error_response(connection, EBUSY, "storage_busy"); return;
   }
@@ -5673,13 +5789,9 @@ static void handle_package_install(struct MHD_Connection *connection, struct jso
   storage_job_snapshot_t accepted;
   copy_storage_job_snapshot_locked(&accepted);
   pthread_mutex_unlock(&g_storage_job.mutex);
-  pthread_attr_t attr;
-  int rc = pthread_attr_init(&attr);
-  bool initialized = rc == 0;
-  if (!rc) rc = pthread_attr_setdetachstate(&attr, PTHREAD_CREATE_DETACHED);
   pthread_t thread;
-  if (!rc) rc = pthread_create(&thread, &attr, package_install_thread, (void *)(uintptr_t)id);
-  if (initialized) pthread_attr_destroy(&attr);
+  int rc = sm_thread_create(&thread, true, package_install_thread,
+                            (void *)(uintptr_t)id);
   if (rc) {
     pthread_mutex_lock(&g_storage_job.mutex);
     sm_pkg_server_t *server = g_storage_job.pkg_server;
@@ -5714,6 +5826,27 @@ static void handle_package_queue(struct MHD_Connection *connection, struct json_
     send_error_response(connection, 400, EINVAL, "only_if_idle must be a boolean"); return;
   }
   const char *path = package_string(request, "path");
+  if (!strcmp(action, "start_folder")) {
+    char folder[MAX_PATH];
+    int status = resolve_package_path(path, folder, true);
+    if (status) {
+      send_error_response(connection, operation_http_status(status), status, strerror(status)); return;
+    }
+    package_batch_t *batch = calloc(1, sizeof(*batch));
+    if (!batch) { send_out_of_memory_response(connection); return; }
+    status = collect_folder_packages(folder, batch);
+    if (!status) {
+      handle_package_install(connection, request, false, true, batch);
+    } else {
+      const char *reason = status == ENOSPC ? "pkg_queue_full" : status == ENOENT ? "pkg_base_missing" :
+          status == EALREADY ? "pkg_already_installed" : status == EEXIST ? "pkg_multiple_bases" :
+          status == EINVAL ? "pkg_invalid" : NULL;
+      if (reason) send_operation_error_response(connection, status, reason);
+      else send_error_response(connection, operation_http_status(status), status, strerror(status));
+    }
+    free(batch);
+    return;
+  }
   sm_pkg_info_t info = {0};
   bool installed = false;
   if (!strcmp(action, "add")) {
@@ -5742,7 +5875,7 @@ static void handle_package_queue(struct MHD_Connection *connection, struct json_
       if (start) json_object_put(start);
       send_out_of_memory_response(connection); return;
     }
-    handle_package_install(connection, start, false, true);
+    handle_package_install(connection, start, false, true, NULL);
     json_object_put(start);
     return;
   }
@@ -6204,6 +6337,7 @@ static struct MHD_Daemon *start_http_daemon(const char *bind_address,
       MHD_USE_POLL_INTERNAL_THREAD | MHD_USE_ITC, port, NULL, NULL,
       handle_http_request, NULL, MHD_OPTION_SOCK_ADDR_LEN,
       (socklen_t)sizeof(address), (const struct sockaddr *)&address,
+      MHD_OPTION_THREAD_STACK_SIZE, (size_t)SM_THREAD_STACK_SIZE,
       MHD_OPTION_THREAD_POOL_SIZE, (unsigned int)SM_API_WORKER_COUNT,
       MHD_OPTION_CONNECTION_LIMIT, (unsigned int)SM_API_CONNECTION_LIMIT,
       MHD_OPTION_CONNECTION_TIMEOUT,
@@ -6321,7 +6455,7 @@ static void *service_thread_main(void *arg) {
 }
 
 bool sm_api_service_start(void) {
-  runtime_config_t cfg = runtime_config();
+  const sm_config_options_t cfg = sm_config_options();
   if (!cfg.api_enabled) {
     pthread_mutex_lock(&g_storage_job.mutex);
     g_storage_job.accepting = false;
@@ -6348,7 +6482,7 @@ bool sm_api_service_start(void) {
   pthread_mutex_lock(&g_storage_job.mutex);
   g_storage_job.accepting = true;
   pthread_mutex_unlock(&g_storage_job.mutex);
-  int rc = pthread_create(&g_api.thread, NULL, service_thread_main, NULL);
+  int rc = sm_thread_create(&g_api.thread, false, service_thread_main, NULL);
   if (rc != 0) {
     pthread_mutex_lock(&g_storage_job.mutex);
     g_storage_job.accepting = false;
